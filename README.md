@@ -41,9 +41,9 @@ const results = await searchBrowser("typescript", {
 });
 ```
 
-`searchBrowser` uses Playwright Chromium to render DuckDuckGo's normal web page
-(`https://duckduckgo.com/?q=...&ia=web`) and returns the same result shape. It
-requires the browser binary once:
+`searchBrowser` opens a headed Playwright Chromium window and navigates directly to
+DuckDuckGo's search URL (`https://duckduckgo.com/?q=...&ia=web`), rather than fetching
+HTML and injecting it. It returns the same result shape and requires the browser binary once:
 
 ```bash
 bunx playwright install chromium

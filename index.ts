@@ -191,7 +191,7 @@ export async function searchBrowser(
     log("loading Playwright");
     const { chromium } = await import("playwright");
     log("launching Chromium");
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: false });
 
     log("creating browser page");
     const page = await browser.newPage();

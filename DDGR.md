@@ -63,8 +63,9 @@ const renderedResults = await searchBrowser("typescript", {
 
 ### Rendered browser page (experimental)
 
-- Uses Playwright Chromium to render
-  `https://duckduckgo.com/?q=...&ia=web` instead of the HTML endpoint.
+- Opens a headed Playwright Chromium window and navigates directly to
+  `https://duckduckgo.com/?q=...&ia=web` instead of fetching HTML and injecting it
+  or using the HTML endpoint.
 - Waits for rendered result cards, then extracts their title, destination URL,
   and snippet into the same `SearchResult` shape.
 - Reuses the HTML path's text cleanup and DuckDuckGo redirect unwrapping.

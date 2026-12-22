@@ -41,8 +41,9 @@ test("searchBrowser extracts rendered results and logs each step", async () => {
   console.error = (...args: unknown[]) => {
     logs.push(args.map(String).join(" "));
   };
+  const launch = mock(async () => wrappedBrowser);
   mock.module("playwright", () => ({
-    chromium: { launch: mock(async () => wrappedBrowser) },
+    chromium: { launch },
   }));
 
   try {
@@ -66,6 +67,7 @@ test("searchBrowser extracts rendered results and logs each step", async () => {
       },
     ]);
     const url = new URL(requestedUrl);
+    expect(launch).toHaveBeenCalledWith({ headless: false });
     expect(url.origin + url.pathname).toBe("https://duckduckgo.com/");
     expect(url.searchParams.get("q")).toBe("hello world");
     expect(url.searchParams.get("ia")).toBe("web");
