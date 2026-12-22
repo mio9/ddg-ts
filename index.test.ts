@@ -58,3 +58,14 @@ test("returns ddgr-shaped results from the HTML response", async () => {
   expect(body.get("df")).toBe("w");
   expect(body.get("kp")).toBe("-2");
 });
+
+test("rejects HTTP 202 anomaly challenge responses", async () => {
+  const fetchMock = mock((..._args: Parameters<typeof fetch>) =>
+    Promise.resolve(new Response("challenge", { status: 202 })),
+  );
+  globalThis.fetch = Object.assign(fetchMock, { preconnect: originalFetch.preconnect });
+
+  await expect(search("hello")).rejects.toThrow(
+    "DuckDuckGo returned an anomaly challenge (HTTP 202)",
+  );
+});

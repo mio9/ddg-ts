@@ -99,6 +99,12 @@ export async function search(query: string, options: SearchOptions = {}): Promis
     }),
   });
 
+  if (response.status === 202) {
+    throw new Error(
+      "DuckDuckGo returned an anomaly challenge (HTTP 202); try again later or use a proxy",
+    );
+  }
+
   if (!response.ok) {
     throw new Error(`DuckDuckGo request failed: ${response.status} ${response.statusText}`);
   }
