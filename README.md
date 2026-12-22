@@ -4,6 +4,9 @@ A small Bun/TypeScript library for searching DuckDuckGo, best-effortly ported fr
 the original [`ddgr`](https://github.com/jarun/ddgr) written in python. Because of the nature
 of this repository as a port, we opt to follow the original license of GPLv3.
 
+> While our goal here is to faifully port ddgr into typescript/javascript, not all functionalities are
+> being ported at once. Please check [ddgr.md](/ddgr.md) for what is ported and what is not.
+
 ## Usage
 
 ```ts
