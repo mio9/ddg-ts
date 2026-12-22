@@ -1,7 +1,8 @@
 # ddg-ts
 
-A small Bun/TypeScript library for searching DuckDuckGo, based on the core HTML
-search path in [`ddgr`](../../reference/ddgr/ddgr).
+A small Bun/TypeScript library for searching DuckDuckGo, best-effortly ported from
+the original [`ddgr`](https://github.com/jarun/ddgr) written in python. Because of the nature
+of this repository as a port, we opt to follow the original license of GPLv3.
 
 ## Usage
 
