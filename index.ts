@@ -239,7 +239,7 @@ export async function searchBrowser(
         const href = link?.getAttribute("href") ?? "";
         if (!link || !href || href.startsWith("/search")) return [];
         const snippet = card.querySelector<HTMLElement>(
-          "[data-testid='result-snippet'], .result__snippet",
+          "[data-testid='result-snippet'], [data-result='snippet'], .result__snippet",
         );
         return [{
           title: link.textContent ?? "",

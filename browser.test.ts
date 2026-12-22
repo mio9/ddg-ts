@@ -19,7 +19,7 @@ test("searchBrowser extracts rendered results and logs each step", async () => {
               <h2><a data-testid="result-title-a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2F">
                 Example <b>result</b>
               </a></h2>
-              <div data-testid="result-snippet"> A   useful <br> snippet </div>
+              <div data-result="snippet"> A   useful <br> snippet </div>
             </article>
             <article data-testid="result">
               <h2><a href="/search?q=ignore">Ignore me</a></h2>
