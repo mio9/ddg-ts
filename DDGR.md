@@ -45,13 +45,15 @@ The library returns objects rather than a serialized JSON string; use
 `cli.ts` provides a minimal JSON CLI wrapper around `search()`:
 
 ```bash
-bun run cli.ts --region us-en --duration w "typescript"
+bun run cli.ts -r us-en -t w typescript
 # or, when installed as a package:
-ddg-ts "typescript"
+ddg-ts --unsafe typescript
 ```
 
-It accepts positional query words, `--region`, `--duration`, `--no-safe`,
-and `--help`.
+It follows ddgr's option semantics for the features implemented here:
+positional `KEYWORD`s, `-r/--reg`, `-t/--time` (`d`, `w`, `m`, `y`), `--unsafe`,
+`--json` (accepted for compatibility; JSON is the only output format), and
+`-h/--help`. Usage errors exit 2; runtime errors exit 1, matching ddgr.
 
 ### Fetching and parsing
 

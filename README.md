@@ -24,13 +24,15 @@ unimplemented ddgr feature comparison.
 ## CLI
 
 ```bash
-bun run cli.ts --region us-en --duration w "typescript"
+bun run cli.ts -r us-en -t w typescript
 # or, when installed as a package:
-ddg-ts "typescript"
+ddg-ts --unsafe typescript
 ```
 
-The CLI prints the same JSON array as `JSON.stringify(results, null, 2)`.
-Use `--no-safe` to disable safe search; `--help` lists all options.
+The CLI follows ddgr's option semantics for the features implemented here:
+positional `KEYWORD`s, `-r/--reg`, `-t/--time` (`d`, `w`, `m`, `y`), `--unsafe`,
+`--json` (JSON is the only output format), and `-h/--help`. It prints the same
+JSON array as `JSON.stringify(results, null, 2)`.
 
 ## Development
 

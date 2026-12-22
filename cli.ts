@@ -1,14 +1,31 @@
 #!/usr/bin/env bun
+/* global Bun */
+
 import { search, type SearchOptions } from "./index.ts";
 
-const USAGE = `Usage: ddg-ts [options] <query...>
+const USAGE = `usage: ddg-ts [-h] [-r REG] [-t {d,w,m,y}] [--unsafe] [--json] KEYWORD ...
 
-Options:
-  --region <region>  DuckDuckGo region (default: us-en)
-  --duration <span>  d, w, m, or y
-  --no-safe          Disable safe search
-  -h, --help         Show this help
+Search DuckDuckGo from the terminal (JSON output only).
+
+positional arguments:
+  KEYWORD             search keywords
+
+options:
+  -h, --help          show this help message and exit
+  -r, --reg REG       region-specific search e.g. 'us-en' for US (default);
+                      visit https://duckduckgo.com/params
+  -t, --time SPAN     time limit search [d (1 day), w (1 wk), m (1 month), y (1 year)]
+  --unsafe            disable safe search
+  --json              output in JSON format (JSON is the only supported format)
 `;
+
+function takeValue(args: string[], index: number, flag: string): string {
+  const value = args[index];
+  if (value === undefined || value.startsWith("-")) {
+    throw new Error(`argument ${flag}: expected one argument`);
+  }
+  return value;
+}
 
 export function parseCliArgs(args: string[]): {
   query: string;
@@ -16,65 +33,82 @@ export function parseCliArgs(args: string[]): {
   help: boolean;
 } {
   const options: SearchOptions = {};
-  const query: string[] = [];
+  const keywords: string[] = [];
   let help = false;
   let positional = false;
 
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]!;
     if (positional) {
-      query.push(arg);
+      keywords.push(arg);
       continue;
     }
     if (arg === "--") {
       positional = true;
       continue;
     }
+    if (arg === "-" || !arg.startsWith("-")) {
+      keywords.push(arg);
+      continue;
+    }
     if (arg === "-h" || arg === "--help") {
       help = true;
       continue;
     }
-    if (arg === "--no-safe") {
+    if (arg === "--unsafe") {
       options.safe = false;
       continue;
     }
-    if (arg === "--region" || arg === "--duration") {
-      const value = args[++index];
-      if (!value || value.startsWith("-")) {
-        throw new Error(`${arg} requires a value`);
-      }
-      if (arg === "--region") {
-        options.region = value;
-      } else if (value === "d" || value === "w" || value === "m" || value === "y") {
-        options.duration = value;
-      } else {
-        throw new Error("--duration must be one of: d, w, m, y");
-      }
+    if (arg === "--json") {
+      // JSON is the only output format; accepted for ddgr compatibility.
       continue;
     }
-    if (arg.startsWith("-")) {
-      throw new Error(`Unknown option: ${arg}`);
+    if (arg === "-r" || arg === "--reg") {
+      options.region = takeValue(args, ++index, arg);
+      continue;
     }
-    query.push(arg);
+    if (arg === "-t" || arg === "--time") {
+      const value = takeValue(args, ++index, arg);
+      if (value !== "d" && value !== "w" && value !== "m" && value !== "y") {
+        throw new Error(
+          `argument ${arg}: invalid choice: '${value}' (choose from 'd', 'w', 'm', 'y')`,
+        );
+      }
+      options.duration = value;
+      continue;
+    }
+    throw new Error(`unrecognized arguments: ${arg}`);
   }
 
-  if (!help && query.length === 0) {
-    throw new Error("Query is required; use --help for usage");
-  }
-  return { query: query.join(" "), options, help };
+  return { query: keywords.join(" "), options, help };
 }
 
-if (import.meta.main) {
+async function main(args: string[]): Promise<void> {
+  let parsed: ReturnType<typeof parseCliArgs>;
   try {
-    const { query, options, help } = parseCliArgs(Bun.argv.slice(2));
-    if (help) {
-      console.log(USAGE);
-    } else {
-      const results = await search(query, options);
-      console.log(JSON.stringify(results, null, 2));
-    }
+    parsed = parseCliArgs(args);
+  } catch (error) {
+    console.error(USAGE.trimEnd());
+    console.error(`ddg-ts: error: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 2;
+    return;
+  }
+
+  if (parsed.help) {
+    console.log(USAGE);
+    return;
+  }
+
+  try {
+    if (!parsed.query.trim()) throw new Error("No keywords.");
+    const results = await search(parsed.query, parsed.options);
+    console.log(JSON.stringify(results, null, 2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }
+}
+
+if (import.meta.main) {
+  await main(Bun.argv.slice(2));
 }
