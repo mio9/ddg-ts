@@ -1,13 +1,16 @@
 # ddg-ts
 
 A small Bun/TypeScript library for searching DuckDuckGo, best-effortly ported from
-the original [`ddgr`](https://github.com/jarun/ddgr) written in python. Because of the nature
-of this repository as a port, we opt to follow the original license of GPLv3.
+the original [`ddgr`](https://github.com/jarun/ddgr) written in Python. Because of
+this repository's nature as a port, we opt to follow the original GPLv3 license.
 
-> While our goal here is to faifully port ddgr into typescript/javascript, not all functionalities are
-> being ported at once. Please check [ddgr.md](/ddgr.md) for what is ported and what is not.
+> The goal is to port `ddgr` into TypeScript/JavaScript, but not all functionality
+> is ported at once. See [DDGR.md](DDGR.md) for the implemented and unimplemented
+> functionality comparison.
 
 ## Usage
+
+### HTML endpoint (default)
 
 ```ts
 import { search } from "./index.ts";
@@ -22,8 +25,34 @@ console.log(JSON.stringify(results, null, 2));
 ```
 
 `search` returns an array of JSON-ready objects with `title`, `url`, and
-`abstract` fields. See [DDGR.md](DDGR.md) for the complete implemented and
-unimplemented ddgr feature comparison.
+`abstract` fields. This is the original server-rendered HTML endpoint path and is
+unchanged by the experimental browser path.
+
+### Rendered browser page (experimental)
+
+```ts
+import { searchBrowser } from "./index.ts";
+
+const results = await searchBrowser("typescript", {
+  region: "us-en",
+  duration: "w",
+  safe: true,
+  debug: true,
+});
+```
+
+`searchBrowser` uses Playwright Chromium to render DuckDuckGo's normal web page
+(`https://duckduckgo.com/?q=...&ia=web`) and returns the same result shape. It
+requires the browser binary once:
+
+```bash
+bunx playwright install chromium
+```
+
+Set `debug: true` or `DDG_TS_DEBUG=1` to write step-by-step browser logs to
+stderr. JSON results remain on stdout. DuckDuckGo can still return an anomaly or
+error page for automated or IP-flagged requests; those responses are reported as
+errors rather than empty results.
 
 ## CLI
 
@@ -31,17 +60,25 @@ unimplemented ddgr feature comparison.
 bun run cli.ts -r us-en -t w typescript
 # or, when installed as a package:
 ddg-ts --unsafe typescript
+
+# Experimental rendered-page path:
+bun run cli.ts --browser typescript
+DDG_TS_DEBUG=1 bun run cli.ts --browser typescript
 ```
 
-The CLI follows ddgr's option semantics for the features implemented here:
+The CLI follows ddgr's option semantics for the implemented features:
 positional `KEYWORD`s, `-r/--reg`, `-t/--time` (`d`, `w`, `m`, `y`), `--unsafe`,
-`--json` (JSON is the only output format), and `-h/--help`. It prints the same
-JSON array as `JSON.stringify(results, null, 2)`.
+`--json` (JSON is the only output format), `--browser`, and `-h/--help`. It prints
+the same JSON array as `JSON.stringify(results, null, 2)`.
 
 ## Development
 
 ```bash
 bun install
+bunx playwright install chromium
 bun run typecheck
 bun test
 ```
+
+The tests use mocked HTML and an intercepted browser response, so they do not
+depend on the live search service.

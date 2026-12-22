@@ -16,6 +16,16 @@ test("parses ddgr-style options and keywords", () => {
   });
 });
 
+test("parses the opt-in browser flag", () => {
+  expect(parseCliArgs(["--browser", "31"])).toEqual({
+    query: "31",
+    options: {},
+    help: false,
+    browser: true,
+  });
+});
+
+
 test("supports the help flag and option delimiter", () => {
   expect(parseCliArgs(["-h"])).toEqual({ query: "", options: {}, help: true });
   expect(parseCliArgs(["--", "--literal", "-r"])).toEqual({

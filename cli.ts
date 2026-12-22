@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 /* global Bun */
 
-import { search, type SearchOptions } from "./index.ts";
+import { search, searchBrowser, type SearchOptions } from "./index.ts";
 
-const USAGE = `usage: ddg-ts [-h] [-r REG] [-t {d,w,m,y}] [--unsafe] [--json] KEYWORD ...
+const USAGE = `usage: ddg-ts [-h] [-r REG] [-t {d,w,m,y}] [--unsafe] [--browser] [--json] KEYWORD ...
 
 Search DuckDuckGo from the terminal (JSON output only).
 
@@ -17,6 +17,8 @@ options:
   -t, --time SPAN     time limit search [d (1 day), w (1 wk), m (1 month), y (1 year)]
   --unsafe            disable safe search
   --json              output in JSON format (JSON is the only supported format)
+  --browser           render the normal DuckDuckGo page with Playwright
+
 `;
 
 function takeValue(args: string[], index: number, flag: string): string {
@@ -31,11 +33,14 @@ export function parseCliArgs(args: string[]): {
   query: string;
   options: SearchOptions;
   help: boolean;
+  browser?: boolean;
 } {
   const options: SearchOptions = {};
   const keywords: string[] = [];
   let help = false;
   let positional = false;
+  let browser = false;
+
 
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]!;
@@ -53,6 +58,10 @@ export function parseCliArgs(args: string[]): {
     }
     if (arg === "-h" || arg === "--help") {
       help = true;
+      continue;
+    }
+    if (arg === "--browser") {
+      browser = true;
       continue;
     }
     if (arg === "--unsafe") {
@@ -80,8 +89,9 @@ export function parseCliArgs(args: string[]): {
     throw new Error(`unrecognized arguments: ${arg}`);
   }
 
-  return { query: keywords.join(" "), options, help };
+  return { query: keywords.join(" "), options, help, ...(browser ? { browser: true } : {}) };
 }
+
 
 // ddgr reports errors via logging with format '[%(levelname)s] %(message)s'.
 function logError(message: string): void {
@@ -107,7 +117,9 @@ async function main(args: string[]): Promise<void> {
 
   try {
     if (!parsed.query.trim()) throw new Error("No keywords.");
-    const results = await search(parsed.query, parsed.options);
+    const results = parsed.browser
+      ? await searchBrowser(parsed.query, parsed.options)
+      : await search(parsed.query, parsed.options);
     console.log(JSON.stringify(results, null, 2));
   } catch (error) {
     logError(error instanceof Error ? error.message : String(error));
