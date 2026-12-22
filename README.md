@@ -43,16 +43,17 @@ const results = await searchBrowser("typescript", {
 
 `searchBrowser` opens a headed Playwright Chromium window and navigates directly to
 DuckDuckGo's search URL (`https://duckduckgo.com/?q=...&ia=web`), rather than fetching
-HTML and injecting it. It returns the same result shape and requires the browser binary once:
+HTML and injecting it. It extracts titles, URLs, and snippets, including the current
+`data-result="snippet"` markup, into `title`, `url`, and `abstract` fields.
 
 ```bash
 bunx playwright install chromium
 ```
 
 Set `debug: true` or `DDG_TS_DEBUG=1` to write step-by-step browser logs to
-stderr. JSON results remain on stdout. DuckDuckGo can still return an anomaly or
-error page for automated or IP-flagged requests; those responses are reported as
-errors rather than empty results.
+stderr. JSON results remain on stdout. The browser path requires a graphical session;
+DuckDuckGo can still return an anomaly or error page for automated or IP-flagged
+requests, and those responses are reported as errors rather than empty results.
 
 ## CLI
 
@@ -80,5 +81,7 @@ bun run typecheck
 bun test
 ```
 
-The tests use mocked HTML and an intercepted browser response, so they do not
-depend on the live search service.
+The tests use mocked HTML and an intercepted browser response with current
+`data-result="snippet"` markup, so they do not depend on the live search service.
+A live headed-browser smoke test also verified HTTP 200 navigation and non-empty
+abstracts for all 10 results.

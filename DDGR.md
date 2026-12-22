@@ -67,7 +67,8 @@ const renderedResults = await searchBrowser("typescript", {
   `https://duckduckgo.com/?q=...&ia=web` instead of fetching HTML and injecting it
   or using the HTML endpoint.
 - Waits for rendered result cards, then extracts their title, destination URL,
-  and snippet into the same `SearchResult` shape.
+  and snippet into the same `SearchResult` shape. Supports the current
+  `data-result="snippet"` markup as well as legacy snippet selectors.
 - Reuses the HTML path's text cleanup and DuckDuckGo redirect unwrapping.
 - Forwards `region`, `duration`, and `safe: false` as `kl`, `df`, and `kp` URL
   parameters when supplied.
@@ -112,8 +113,8 @@ so they do not corrupt JSON on stdout.
 | `debug` | `false` | Browser step logs to stderr; `searchBrowser` only. |
 
 The HTML path uses Bun's built-in `fetch`, `Response`, and `HTMLRewriter` APIs.
-The experimental browser path uses the `playwright` runtime dependency and its
-Chromium browser binary.
+The experimental browser path uses the `playwright` runtime dependency and a headed
+Chromium browser binary; it requires a graphical session.
 
 ## Not implemented / intentionally out of scope
 
@@ -122,9 +123,9 @@ The following `ddgr` functionality is not part of this library slice:
 - The full `ddgr` CLI, argument parser, interactive omniprompt/REPL, stdin
   keyword handling, colors, and terminal formatting. Only the minimal JSON
   wrapper above is included.
-- Opening result links in an external browser, bangs, `--ducky`, GUI browser
-  support, custom URL handlers, and browser log handling. Rendering DuckDuckGo's
-  own result page with Playwright is implemented; opening each result is not.
+- Opening result links in an external browser, bangs, `--ducky`, custom URL
+  handlers, and browser log handling. Rendering DuckDuckGo's own result page in a
+  headed Playwright Chromium window is implemented; opening each result is not.
 - Fetching and extracting the full content of each destination result webpage.
 - Instant answers (`--instant`) and related-topic/instant-answer JSON data.
 - Pagination (`next`, `previous`, and `first page`) and fetching multiple pages
@@ -140,10 +141,10 @@ The following `ddgr` functionality is not part of this library slice:
 - Complete HTML5 named-entity decoding. Common named entities and numeric
   character references are handled; unknown named entities are preserved.
 
-The parsers target DuckDuckGo's current HTML and normal-page result markup.
-Markup changes may require selector updates. Live browser searches can also be
-blocked by DuckDuckGo anomaly pages or IP/environment error redirects; this is a
-service response, not a test failure in the mocked browser suite.
+The parsers target DuckDuckGo's current HTML and normal-page result markup, including
+`data-result="snippet"`. Markup changes may require selector updates. DuckDuckGo can
+still return anomaly pages or IP/environment error redirects; those are reported as
+errors rather than empty results.
 
 ## Verification
 
@@ -155,4 +156,6 @@ bun test
 ```
 
 The tests use a mocked DuckDuckGo HTML response and a real Chromium page with an
-intercepted normal-page response. They do not depend on the live search service.
+intercepted normal-page response, including current `data-result="snippet"` markup.
+They do not depend on the live search service. A live headed-browser smoke test also
+verified HTTP 200 navigation and non-empty abstracts for all 10 results.
