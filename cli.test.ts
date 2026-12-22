@@ -1,3 +1,5 @@
+/* global Bun */
+
 import { expect, test } from "bun:test";
 import { parseCliArgs } from "./cli";
 
@@ -27,4 +29,16 @@ test("rejects invalid arguments", () => {
   expect(() => parseCliArgs(["--nope"])).toThrow("unrecognized arguments");
   expect(() => parseCliArgs(["-r"])).toThrow("expected one argument");
   expect(() => parseCliArgs(["-t", "year"])).toThrow("invalid choice");
+});
+
+// Verifies the entrypoint wiring: errors reach stderr and the process exits
+// non-zero (usage error = 2, runtime error = 1), which parseCliArgs tests can't cover.
+test("CLI prints errors to stderr and exits non-zero", async () => {
+  const usageError = Bun.spawn(["bun", "run", "cli.ts", "--bogus"], { stderr: "pipe" });
+  expect(await usageError.exited).toBe(2);
+  expect(await new Response(usageError.stderr).text()).toContain("unrecognized arguments");
+
+  const noKeywords = Bun.spawn(["bun", "run", "cli.ts"], { stderr: "pipe" });
+  expect(await noKeywords.exited).toBe(1);
+  expect(await new Response(noKeywords.stderr).text()).toContain("[ERROR] No keywords.");
 });

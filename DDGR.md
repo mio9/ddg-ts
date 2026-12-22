@@ -53,7 +53,9 @@ ddg-ts --unsafe typescript
 It follows ddgr's option semantics for the features implemented here:
 positional `KEYWORD`s, `-r/--reg`, `-t/--time` (`d`, `w`, `m`, `y`), `--unsafe`,
 `--json` (accepted for compatibility; JSON is the only output format), and
-`-h/--help`. Usage errors exit 2; runtime errors exit 1, matching ddgr.
+`-h/--help`. Errors print to stderr and exit non-zero: usage errors show usage
+plus `ddg-ts: error: ...` (exit 2, argparse-style); runtime errors print
+`[ERROR] message` (ddgr's log format) with exit 1.
 
 ### Fetching and parsing
 

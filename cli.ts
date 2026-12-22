@@ -83,6 +83,12 @@ export function parseCliArgs(args: string[]): {
   return { query: keywords.join(" "), options, help };
 }
 
+// ddgr reports errors via logging with format '[%(levelname)s] %(message)s'.
+function logError(message: string): void {
+  console.error(`[ERROR] ${message}`);
+}
+
+
 async function main(args: string[]): Promise<void> {
   let parsed: ReturnType<typeof parseCliArgs>;
   try {
@@ -104,7 +110,7 @@ async function main(args: string[]): Promise<void> {
     const results = await search(parsed.query, parsed.options);
     console.log(JSON.stringify(results, null, 2));
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
+    logError(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
   }
 }
