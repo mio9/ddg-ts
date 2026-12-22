@@ -21,6 +21,17 @@ console.log(JSON.stringify(results, null, 2));
 `abstract` fields. See [DDGR.md](DDGR.md) for the complete implemented and
 unimplemented ddgr feature comparison.
 
+## CLI
+
+```bash
+bun run cli.ts --region us-en --duration w "typescript"
+# or, when installed as a package:
+ddg-ts "typescript"
+```
+
+The CLI prints the same JSON array as `JSON.stringify(results, null, 2)`.
+Use `--no-safe` to disable safe search; `--help` lists all options.
+
 ## Development
 
 ```bash

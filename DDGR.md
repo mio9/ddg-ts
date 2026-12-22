@@ -2,7 +2,8 @@
 
 This project ports the core DuckDuckGo HTML search path from the reference
 [`ddgr`](../../reference/ddgr/ddgr) implementation into a Bun/TypeScript library.
-It does not port the `ddgr` command-line application.
+It does not port the full `ddgr` command-line application; a minimal JSON
+CLI wrapper is included.
 
 ## Implemented
 
@@ -39,6 +40,19 @@ The returned value is a JSON-serializable array with the same result fields as
 The library returns objects rather than a serialized JSON string; use
 `JSON.stringify` when a string is needed.
 
+### Command-line wrapper
+
+`cli.ts` provides a minimal JSON CLI wrapper around `search()`:
+
+```bash
+bun run cli.ts --region us-en --duration w "typescript"
+# or, when installed as a package:
+ddg-ts "typescript"
+```
+
+It accepts positional query words, `--region`, `--duration`, `--no-safe`,
+and `--help`.
+
 ### Fetching and parsing
 
 - Sends a form-encoded `POST` request to DuckDuckGo's HTML endpoint.
@@ -67,8 +81,9 @@ No third-party runtime dependency is required; the implementation uses Bun's
 
 The following `ddgr` functionality is not part of this library slice:
 
-- The `ddgr` CLI, argument parser, interactive omniprompt/REPL, stdin keyword
-  handling, colors, and terminal formatting.
+- The full `ddgr` CLI, argument parser, interactive omniprompt/REPL, stdin
+  keyword handling, colors, and terminal formatting. Only the minimal JSON
+  wrapper above is included.
 - Browser opening, bangs, `--ducky`, GUI browser support, custom URL handlers,
   and browser log handling.
 - Instant answers (`--instant`) and related-topic/instant-answer JSON data.
@@ -80,7 +95,6 @@ The following `ddgr` functionality is not part of this library slice:
   `site:` syntax in the query string.
 - Proxy support, custom user-agent selection, query completion, and spawn/stdin
   modes.
-- A command-line `--json` mode. JSON serialization is left to the caller.
 - Exact ddgr display formatting, including its special filetype-label
   presentation. Text whitespace is normalized.
 - Complete HTML5 named-entity decoding. Common named entities and numeric

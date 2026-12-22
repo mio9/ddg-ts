@@ -1,8 +1,12 @@
 {
   "name": "ddg-ts",
   "module": "index.ts",
+  "bin": {
+    "ddg-ts": "./cli.ts"
+  },
   "type": "module",
   "scripts": {
+    "cli": "bun run cli.ts",
     "typecheck": "bun check"
   },
   "devDependencies": {
