@@ -1,22 +1,33 @@
 {
   "name": "ddg-ts",
-  "module": "index.ts",
   "version": "0.1.0",
-  "bin": {
-    "ddg-ts": "./cli.ts"
-  },
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "ddg-ts": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "cli": "bun run cli.ts",
-    "typecheck": "bun check"
+    "typecheck": "bun check",
+    "prepare": "tsc -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
+    "@types/bun": "latest",
     "typescript": "^7"
   },
   "dependencies": {
+    "cheerio": "^1.2.0",
     "playwright": "^1.66.1"
   }
 }

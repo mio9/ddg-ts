@@ -1,7 +1,7 @@
 # ddgr functionality in ddg-ts
 
 This project ports the core DuckDuckGo search paths from the reference
-[`ddgr`](../../reference/ddgr/ddgr) implementation into a Bun/TypeScript library.
+[`ddgr`](../../reference/ddgr/ddgr) implementation into a TypeScript/JavaScript library.
 It does not port the full `ddgr` command-line application; a minimal JSON CLI
 wrapper is included.
 
@@ -32,7 +32,7 @@ The library returns objects rather than a serialized JSON string; use
 `JSON.stringify` when a string is needed.
 
 ```ts
-import { search, searchBrowser } from "./index.ts";
+import { search, searchBrowser } from "ddg-ts";
 
 const htmlResults = await search("typescript", {
   region: "us-en",
@@ -53,7 +53,7 @@ const renderedResults = await searchBrowser("typescript", {
 - Sends a form-encoded `POST` request to DuckDuckGo's HTML endpoint.
 - Uses ddgr's request parameters for the query, region, duration, and safe search
   (`q`, `kl`, `df`, and `kp`, with the other reference defaults).
-- Parses the first HTML results page with Bun's built-in `HTMLRewriter`.
+- Parses the first HTML results page with Cheerio.
 - Extracts each result's title, destination URL, and snippet as `abstract`.
 - Skips DuckDuckGo internal `/search` links and entries without a destination.
 - Unwraps DuckDuckGo redirect URLs (`uddg`, and the reference's `q` + `sa` form)
@@ -112,7 +112,7 @@ so they do not corrupt JSON on stdout.
 | `safe` | `true` | Safe search on by default; `false` disables it. |
 | `debug` | `false` | Browser step logs to stderr; `searchBrowser` only. |
 
-The HTML path uses Bun's built-in `fetch`, `Response`, and `HTMLRewriter` APIs.
+The HTML path uses standard `fetch` and `Response` APIs and Cheerio for parsing.
 The experimental browser path uses the `playwright` runtime dependency and a headed
 Chromium browser binary; it requires a graphical session.
 

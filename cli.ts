@@ -1,7 +1,7 @@
-#!/usr/bin/env bun
-/* global Bun */
+#!/usr/bin/env node
 
-import { search, searchBrowser, type SearchOptions } from "./index.ts";
+import { pathToFileURL } from "node:url";
+import { search, searchBrowser, type SearchOptions } from "./index.js";
 
 const USAGE = `usage: ddg-ts [-h] [-r REG] [-t {d,w,m,y}] [--unsafe] [--browser] [--json] KEYWORD ...
 
@@ -127,6 +127,7 @@ async function main(args: string[]): Promise<void> {
   }
 }
 
-if (import.meta.main) {
-  await main(Bun.argv.slice(2));
+const entryPoint = process.argv[1];
+if (entryPoint && import.meta.url === pathToFileURL(entryPoint).href) {
+  await main(process.argv.slice(2));
 }

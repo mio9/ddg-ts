@@ -1,7 +1,6 @@
 /// <reference lib="dom" />
 
-/* global HTMLRewriter */
-
+import { load } from "cheerio";
 import type { Browser } from "playwright";
 
 export interface SearchResult {
@@ -119,57 +118,21 @@ export async function search(query: string, options: SearchOptions = {}): Promis
     throw new Error(`DuckDuckGo request failed: ${response.status} ${response.statusText}`);
   }
 
+  const $ = load(await response.text());
   const results: SearchResult[] = [];
-  let current: SearchResult | undefined;
-  let capture: "title" | "abstract" | undefined;
 
-  const rewriter = new HTMLRewriter()
-    .on(".links_main", {
-      element(element) {
-        const result: SearchResult = { title: "", url: "", abstract: "" };
-        current = result;
-        capture = undefined;
-        element.onEndTag(() => {
-          if (current === result && result.url) {
-            results.push({
-              title: cleanText(result.title),
-              url: result.url,
-              abstract: cleanText(result.abstract),
-            });
-          }
-          if (current === result) current = undefined;
-          capture = undefined;
-        });
-      },
-    })
-    .on(".result__title a", {
-      element(element) {
-        const href = element.getAttribute("href");
-        if (!current || !href || href.startsWith("/search")) return;
-        current.url = resultUrl(href);
-        capture = "title";
-        element.onEndTag(() => {
-          if (capture === "title") capture = undefined;
-        });
-      },
-      text(text) {
-        if (capture === "title" && current) current.title += text.text;
-      },
-    })
-    .on(".result__snippet", {
-      element(element) {
-        if (!current) return;
-        capture = "abstract";
-        element.onEndTag(() => {
-          if (capture === "abstract") capture = undefined;
-        });
-      },
-      text(text) {
-        if (capture === "abstract" && current) current.abstract += text.text;
-      },
+  $(".links_main").each((_, card) => {
+    const result = $(card);
+    const link = result.find(".result__title a").first();
+    const href = link.attr("href");
+    if (!href || href.startsWith("/search")) return;
+
+    results.push({
+      title: cleanText(link.text()),
+      url: resultUrl(href),
+      abstract: cleanText(result.find(".result__snippet").first().text()),
     });
-
-  await rewriter.transform(new Response(await response.text())).text();
+  });
   return results;
 }
 

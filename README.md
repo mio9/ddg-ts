@@ -1,6 +1,6 @@
 # ddg-ts
 
-A small Bun/TypeScript library for searching DuckDuckGo, best-effortly ported from
+A small TypeScript/JavaScript library for searching DuckDuckGo, best-effortly ported from
 the original [`ddgr`](https://github.com/jarun/ddgr) written in Python. Because of
 this repository's nature as a port, we opt to follow the original GPLv3 license.
 
@@ -13,7 +13,7 @@ this repository's nature as a port, we opt to follow the original GPLv3 license.
 ### HTML endpoint (default)
 
 ```ts
-import { search } from "./index.ts";
+import { search } from "ddg-ts";
 
 const results = await search("typescript", {
   region: "us-en",
@@ -31,7 +31,7 @@ unchanged by the experimental browser path.
 ### Rendered browser page (experimental)
 
 ```ts
-import { searchBrowser } from "./index.ts";
+import { searchBrowser } from "ddg-ts";
 
 const results = await searchBrowser("typescript", {
   region: "us-en",
@@ -76,6 +76,7 @@ the same JSON array as `JSON.stringify(results, null, 2)`.
 
 ```bash
 bun install
+bun run build
 bunx playwright install chromium
 bun run typecheck
 bun test
