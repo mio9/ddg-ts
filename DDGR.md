@@ -63,19 +63,23 @@ const renderedResults = await searchBrowser("typescript", {
 
 ### Rendered browser page (experimental)
 
-- Opens a headed Playwright Chromium window and navigates directly to
-  `https://duckduckgo.com/?q=...&ia=web` instead of fetching HTML and injecting it
-  or using the HTML endpoint.
+- Connects to an existing Chromium browser through CDP at
+  `http://localhost:9222` by default and opens a new tab in its default context.
+  It navigates directly to `https://duckduckgo.com/?q=...&ia=web` instead of
+  fetching HTML and injecting it or using the HTML endpoint. The browser is not
+  launched or closed; set `browserDebugUrl` or `DDG_BROWSER_DEBUG_URL` for another
+  debug endpoint.
 - Waits for rendered result cards, then extracts their title, destination URL,
   and snippet into the same `SearchResult` shape. Supports the current
   `data-result="snippet"` markup as well as legacy snippet selectors.
 - Reuses the HTML path's text cleanup and DuckDuckGo redirect unwrapping.
 - Forwards `region`, `duration`, and `safe: false` as `kl`, `df`, and `kp` URL
   parameters when supplied.
-- Logs loading, launch, page creation, navigation, final URL, result waiting,
-  extraction, and browser cleanup to stderr when `debug: true` or
+- Logs loading Playwright, debug connection, page creation, navigation, final URL,
+  result waiting, extraction, and cleanup to stderr when `debug: true` or
   `DDG_TS_DEBUG=1` is enabled.
-- Closes Chromium in `finally`, including when navigation or extraction fails.
+- Closes only the tab it created and disconnects from the browser in `finally`,
+  including when navigation or extraction fails.
 - Reports HTTP 202 responses and DuckDuckGo `/static-pages/home-error/` redirects
   as errors rather than waiting for result cards indefinitely.
 
@@ -91,7 +95,7 @@ bun run cli.ts -r us-en -t w typescript
 # or, when installed as a package:
 ddg-ts --unsafe typescript
 
-# Experimental rendered-page path with step logs:
+# Existing browser debug path with step logs (default port 9222):
 DDG_TS_DEBUG=1 bun run cli.ts --browser typescript
 ```
 
@@ -111,10 +115,11 @@ so they do not corrupt JSON on stdout.
 | `duration` | `""` | `""`, `"d"`, `"w"`, `"m"`, or `"y"` for the ddgr time filter. |
 | `safe` | `true` | Safe search on by default; `false` disables it. |
 | `debug` | `false` | Browser step logs to stderr; `searchBrowser` only. |
+| `browserDebugUrl` | `"http://localhost:9222"` | Existing browser CDP endpoint; `searchBrowser` only. |
 
 The HTML path uses standard `fetch` and `Response` APIs and Cheerio for parsing.
-The experimental browser path uses the `playwright` runtime dependency and a headed
-Chromium browser binary; it requires a graphical session.
+The browser path uses the `playwright` runtime dependency to connect over CDP to an
+already-running Chromium-based browser with remote debugging enabled.
 
 ## Not implemented / intentionally out of scope
 
@@ -124,8 +129,8 @@ The following `ddgr` functionality is not part of this library slice:
   keyword handling, colors, and terminal formatting. Only the minimal JSON
   wrapper above is included.
 - Opening result links in an external browser, bangs, `--ducky`, custom URL
-  handlers, and browser log handling. Rendering DuckDuckGo's own result page in a
-  headed Playwright Chromium window is implemented; opening each result is not.
+  handlers, and browser log handling. Rendering DuckDuckGo's own result page in an
+  existing browser through CDP is implemented; opening each result is not.
 - Fetching and extracting the full content of each destination result webpage.
 - Instant answers (`--instant`) and related-topic/instant-answer JSON data.
 - Pagination (`next`, `previous`, and `first page`) and fetching multiple pages
@@ -155,7 +160,7 @@ bun run typecheck
 bun test
 ```
 
-The tests use a mocked DuckDuckGo HTML response and a real Chromium page with an
+The tests use mocked DuckDuckGo HTML responses and a real Chromium page with an
 intercepted normal-page response, including current `data-result="snippet"` markup.
-They do not depend on the live search service. A live headed-browser smoke test also
-verified HTTP 200 navigation and non-empty abstracts for all 10 results.
+The browser-mode test verifies the CDP connection and that browser mode does not
+launch a new browser. They do not depend on the live search service.

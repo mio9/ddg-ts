@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 
 import { load } from "cheerio";
-import type { Browser } from "playwright";
+import type { Browser, Page } from "playwright";
 
 export interface SearchResult {
   title: string;
@@ -18,6 +18,8 @@ export interface SearchOptions {
 export interface BrowserSearchOptions extends SearchOptions {
   /** Write browser step logs to stderr. */
   debug?: boolean;
+  /** CDP endpoint of an existing Chromium browser. */
+  browserDebugUrl?: string;
 }
 
 
@@ -149,15 +151,22 @@ export async function searchBrowser(
     if (debug) console.error(`[DEBUG] ${message}`);
   };
   let browser: Browser | undefined;
+  let page: Page | undefined;
+  const browserDebugUrl = options.browserDebugUrl ??
+    process.env.DDG_BROWSER_DEBUG_URL ?? "http://localhost:9222";
 
   try {
     log("loading Playwright");
     const { chromium } = await import("playwright");
-    log("launching Chromium");
-    browser = await chromium.launch({ headless: false });
+    log(`connecting to browser debug endpoint ${browserDebugUrl}`);
+    browser = await chromium.connectOverCDP(browserDebugUrl);
 
     log("creating browser page");
-    const page = await browser.newPage();
+    const context = browser.contexts()[0];
+    if (!context) {
+      throw new Error("No browser context found; connect to a running Chromium browser");
+    }
+    page = await context.newPage();
     const url = new URL("https://duckduckgo.com/");
     url.searchParams.set("q", q);
     url.searchParams.set("ia", "web");
@@ -222,10 +231,15 @@ export async function searchBrowser(
     log(`browser search failed: ${error instanceof Error ? error.message : String(error)}`);
     throw error;
   } finally {
+    if (page) {
+      log("closing browser page");
+      await page.close();
+      log("browser page closed");
+    }
     if (browser) {
-      log("closing browser");
+      log("disconnecting browser");
       await browser.close();
-      log("browser closed");
+      log("browser disconnected");
     }
   }
 }

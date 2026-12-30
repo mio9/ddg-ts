@@ -17,7 +17,7 @@ options:
   -t, --time SPAN     time limit search [d (1 day), w (1 wk), m (1 month), y (1 year)]
   --unsafe            disable safe search
   --json              output in JSON format (JSON is the only supported format)
-  --browser           render the normal DuckDuckGo page with Playwright
+  --browser           use an existing browser through its debug endpoint (port 9222)
 
 `;
 

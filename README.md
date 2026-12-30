@@ -41,17 +41,19 @@ const results = await searchBrowser("typescript", {
 });
 ```
 
-`searchBrowser` opens a headed Playwright Chromium window and navigates directly to
-DuckDuckGo's search URL (`https://duckduckgo.com/?q=...&ia=web`), rather than fetching
-HTML and injecting it. It extracts titles, URLs, and snippets, including the current
-`data-result="snippet"` markup, into `title`, `url`, and `abstract` fields.
+`searchBrowser` connects to an existing Chromium browser through its CDP debug
+endpoint (default `http://localhost:9222`) and opens a new tab in the browser's
+default context. It navigates directly to DuckDuckGo's search URL
+(`https://duckduckgo.com/?q=...&ia=web`) and extracts titles, URLs, and snippets,
+including the current `data-result="snippet"` markup, into `title`, `url`, and
+`abstract` fields. It does not launch or close the browser.
 
-```bash
-bunx playwright install chromium
-```
+Start Chrome, Edge, or Brave with remote debugging enabled, for example with
+`--remote-debugging-port=9222`. Set `browserDebugUrl` or
+`DDG_BROWSER_DEBUG_URL` to use a different endpoint.
 
 Set `debug: true` or `DDG_TS_DEBUG=1` to write step-by-step browser logs to
-stderr. JSON results remain on stdout. The browser path requires a graphical session;
+stderr. JSON results remain on stdout. The browser must already be running;
 DuckDuckGo can still return an anomaly or error page for automated or IP-flagged
 requests, and those responses are reported as errors rather than empty results.
 
@@ -62,7 +64,7 @@ bun run cli.ts -r us-en -t w typescript
 # or, when installed as a package:
 ddg-ts --unsafe typescript
 
-# Experimental rendered-page path:
+# Existing browser debug path (default endpoint: http://localhost:9222):
 bun run cli.ts --browser typescript
 DDG_TS_DEBUG=1 bun run cli.ts --browser typescript
 ```
@@ -84,5 +86,4 @@ bun test
 
 The tests use mocked HTML and an intercepted browser response with current
 `data-result="snippet"` markup, so they do not depend on the live search service.
-A live headed-browser smoke test also verified HTTP 200 navigation and non-empty
-abstracts for all 10 results.
+The browser-mode test verifies the CDP connection and that no new browser is launched.
