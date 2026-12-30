@@ -51,9 +51,50 @@ the browser. Connections and the tab are reused across calls in the same process
 call `disconnectBrowser()` to disconnect without closing the browser or tab. The
 CLI disconnects on exit but leaves the tab open for the next invocation.
 
-Start Chrome, Edge, or Brave with remote debugging enabled, for example with
-`--remote-debugging-port=9222`. Set `browserDebugUrl` or
-`DDG_BROWSER_DEBUG_URL` to use a different endpoint.
+### Chrome remote debugging setup
+
+Start a separate Chrome profile with remote debugging enabled. A dedicated
+`--user-data-dir` keeps your normal Chrome profile untouched and is required by
+recent Chrome versions for remote debugging.
+
+**macOS:**
+
+```bash
+mkdir -p "$HOME/.chrome-remote-debugging"
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+  --remote-debugging-port=9222 \
+  --user-data-dir="$HOME/.chrome-remote-debugging" \
+  --no-first-run \
+  --no-default-browser-check
+```
+
+**Linux:**
+
+```bash
+google-chrome \
+  --remote-debugging-port=9222 \
+  --user-data-dir="$HOME/.chrome-remote-debugging" \
+  --no-first-run \
+  --no-default-browser-check
+```
+
+#### Manual opening guide
+
+1. Open a terminal and run the command for your platform above. Launching Chrome
+   from the normal app icon does not pass the remote-debugging flags.
+2. In the new Chrome window, open `https://duckduckgo.com/`.
+3. Leave Chrome running and open another terminal for:
+
+   ```bash
+   bun run cli.ts --browser typescript
+   # Or keep a session open for newline-delimited queries:
+   bun run cli.ts --browser -L
+   ```
+
+On Windows, launch `chrome.exe` with the same flags. Edge and Brave accept the
+same remote-debugging options. Leave the browser process running, then use
+`ws://localhost:9222/devtools/browser` as the default ddg-ts endpoint. Set
+`browserDebugUrl` or `DDG_BROWSER_DEBUG_URL` to use a different endpoint.
 
 Set `debug: true` or `DDG_TS_DEBUG=1` to write step-by-step browser logs to
 stderr. JSON results remain on stdout. The browser must already be running;
