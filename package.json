@@ -1,7 +1,17 @@
 {
   "name": "ddg-ts",
   "version": "0.2.0",
+  "description": "A small TypeScript/JavaScript library and CLI for searching DuckDuckGo.",
+  "license": "GPL-3.0-only",
+  "author": "Mio Nekoya <admin@mio9.sh>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mio9/ddg-ts.git"
+  },
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
