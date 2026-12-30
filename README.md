@@ -42,7 +42,7 @@ const results = await searchBrowser("typescript", {
 ```
 
 `searchBrowser` connects to an existing Chromium browser through its CDP debug
-endpoint (default `http://localhost:9222`) and opens a new tab in the browser's
+endpoint (default `ws://localhost:9222/devtools/browser`) and opens a new tab in the browser's
 default context. It navigates directly to DuckDuckGo's search URL
 (`https://duckduckgo.com/?q=...&ia=web`) and extracts titles, URLs, and snippets,
 including the current `data-result="snippet"` markup, into `title`, `url`, and
@@ -64,7 +64,7 @@ bun run cli.ts -r us-en -t w typescript
 # or, when installed as a package:
 ddg-ts --unsafe typescript
 
-# Existing browser debug path (default endpoint: http://localhost:9222):
+# Existing browser debug path (default endpoint: ws://localhost:9222/devtools/browser):
 bun run cli.ts --browser typescript
 DDG_TS_DEBUG=1 bun run cli.ts --browser typescript
 ```

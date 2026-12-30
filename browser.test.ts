@@ -72,7 +72,7 @@ test("searchBrowser uses browser debug and extracts rendered results", async () 
       },
     ]);
     const url = new URL(requestedUrl);
-    expect(connectOverCDP).toHaveBeenCalledWith("http://localhost:9222");
+    expect(connectOverCDP).toHaveBeenCalledWith("ws://localhost:9222/devtools/browser");
     expect(launch).not.toHaveBeenCalled();
     expect(url.origin + url.pathname).toBe("https://duckduckgo.com/");
     expect(url.searchParams.get("q")).toBe("hello world");
@@ -85,7 +85,7 @@ test("searchBrowser uses browser debug and extracts rendered results", async () 
     const output = logs.join("\n");
     for (const step of [
       "[DEBUG] loading Playwright",
-      "[DEBUG] connecting to browser debug endpoint http://localhost:9222",
+      "[DEBUG] connecting to browser debug endpoint ws://localhost:9222/devtools/browser",
       "[DEBUG] creating browser page",
       "[DEBUG] navigating to ",
       "[DEBUG] navigation response: 200",

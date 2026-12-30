@@ -64,7 +64,7 @@ const renderedResults = await searchBrowser("typescript", {
 ### Rendered browser page (experimental)
 
 - Connects to an existing Chromium browser through CDP at
-  `http://localhost:9222` by default and opens a new tab in its default context.
+  `ws://localhost:9222/devtools/browser` by default and opens a new tab in its default context.
   It navigates directly to `https://duckduckgo.com/?q=...&ia=web` instead of
   fetching HTML and injecting it or using the HTML endpoint. The browser is not
   launched or closed; set `browserDebugUrl` or `DDG_BROWSER_DEBUG_URL` for another
@@ -115,7 +115,7 @@ so they do not corrupt JSON on stdout.
 | `duration` | `""` | `""`, `"d"`, `"w"`, `"m"`, or `"y"` for the ddgr time filter. |
 | `safe` | `true` | Safe search on by default; `false` disables it. |
 | `debug` | `false` | Browser step logs to stderr; `searchBrowser` only. |
-| `browserDebugUrl` | `"http://localhost:9222"` | Existing browser CDP endpoint; `searchBrowser` only. |
+| `browserDebugUrl` | `"ws://localhost:9222/devtools/browser"` | Existing browser CDP endpoint; `searchBrowser` only. |
 
 The HTML path uses standard `fetch` and `Response` APIs and Cheerio for parsing.
 The browser path uses the `playwright` runtime dependency to connect over CDP to an

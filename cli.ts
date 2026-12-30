@@ -17,7 +17,7 @@ options:
   -t, --time SPAN     time limit search [d (1 day), w (1 wk), m (1 month), y (1 year)]
   --unsafe            disable safe search
   --json              output in JSON format (JSON is the only supported format)
-  --browser           use an existing browser through its debug endpoint (port 9222)
+  --browser           use an existing browser through its WebSocket debug endpoint (port 9222)
 
 `;
 

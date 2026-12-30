@@ -153,7 +153,7 @@ export async function searchBrowser(
   let browser: Browser | undefined;
   let page: Page | undefined;
   const browserDebugUrl = options.browserDebugUrl ??
-    process.env.DDG_BROWSER_DEBUG_URL ?? "http://localhost:9222";
+    process.env.DDG_BROWSER_DEBUG_URL ?? "ws://localhost:9222/devtools/browser";
 
   try {
     log("loading Playwright");
