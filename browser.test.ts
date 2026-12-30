@@ -1,17 +1,23 @@
 import { expect, mock, test } from "bun:test";
 import * as actualPlaywright from "playwright";
-import { searchBrowser } from "./index.ts";
+import type { Page } from "playwright";
+import { disconnectBrowser, searchBrowser } from "./index.ts";
 
-test("searchBrowser uses browser debug and extracts rendered results", async () => {
+test("searchBrowser reuses its connection and DuckDuckGo tab across searches", async () => {
   const browser = await actualPlaywright.chromium.launch({ headless: true });
-  let requestedUrl = "";
+  const requestedUrls: string[] = [];
+  let page: Page | undefined;
+  let newPageCalls = 0;
   const close = mock(async () => {});
   const wrappedBrowser = {
     contexts: () => [{
+      pages: () => page ? [page] : [],
       newPage: async () => {
-        const page = await browser.newPage();
-        await page.route("https://duckduckgo.com/**", async (route) => {
-          requestedUrl = route.request().url();
+        newPageCalls++;
+        const newPage = await browser.newPage();
+        page = newPage;
+        await newPage.route("https://duckduckgo.com/**", async (route) => {
+          requestedUrls.push(route.request().url());
           await route.fulfill({
             status: 200,
             contentType: "text/html",
@@ -33,9 +39,10 @@ test("searchBrowser uses browser debug and extracts rendered results", async () 
             `,
           });
         });
-        return page;
+        return newPage;
       },
     }],
+    isConnected: () => true,
     close,
   };
   const originalError = console.error;
@@ -51,36 +58,45 @@ test("searchBrowser uses browser debug and extracts rendered results", async () 
     chromium: { connectOverCDP, launch },
   }));
 
-  try {
-    const results = await searchBrowser(" hello world ", {
-      region: "uk-en",
-      duration: "w",
-      safe: false,
-      debug: true,
-    });
+  const expectedResults = [
+    {
+      title: "Example result",
+      url: "https://example.com/",
+      abstract: "A useful snippet",
+    },
+    {
+      title: "Second result",
+      url: "https://example.org/?a=1&b=2",
+      abstract: "Another abstract",
+    },
+  ];
+  const options = {
+    region: "uk-en",
+    duration: "w" as const,
+    safe: false,
+    debug: true,
+  };
 
-    expect(results).toEqual([
-      {
-        title: "Example result",
-        url: "https://example.com/",
-        abstract: "A useful snippet",
-      },
-      {
-        title: "Second result",
-        url: "https://example.org/?a=1&b=2",
-        abstract: "Another abstract",
-      },
-    ]);
-    const url = new URL(requestedUrl);
+  try {
+    const firstResults = await searchBrowser(" hello world ", options);
+    const secondResults = await searchBrowser("second query", options);
+
+    expect(firstResults).toEqual(expectedResults);
+    expect(secondResults).toEqual(expectedResults);
+    expect(requestedUrls).toHaveLength(2);
+    const firstUrl = new URL(requestedUrls[0]!);
+    expect(connectOverCDP).toHaveBeenCalledTimes(1);
     expect(connectOverCDP).toHaveBeenCalledWith("ws://localhost:9222/devtools/browser");
     expect(launch).not.toHaveBeenCalled();
-    expect(url.origin + url.pathname).toBe("https://duckduckgo.com/");
-    expect(url.searchParams.get("q")).toBe("hello world");
-    expect(url.searchParams.get("ia")).toBe("web");
-    expect(url.searchParams.get("kl")).toBe("uk-en");
-    expect(url.searchParams.get("df")).toBe("w");
-    expect(url.searchParams.get("kp")).toBe("-2");
-    expect(close).toHaveBeenCalledTimes(1);
+    expect(newPageCalls).toBe(1);
+    expect(close).not.toHaveBeenCalled();
+    expect(firstUrl.origin + firstUrl.pathname).toBe("https://duckduckgo.com/");
+    expect(firstUrl.searchParams.get("q")).toBe("hello world");
+    expect(firstUrl.searchParams.get("ia")).toBe("web");
+    expect(firstUrl.searchParams.get("kl")).toBe("uk-en");
+    expect(firstUrl.searchParams.get("df")).toBe("w");
+    expect(firstUrl.searchParams.get("kp")).toBe("-2");
+    expect(new URL(requestedUrls[1]!).searchParams.get("q")).toBe("second query");
 
     const output = logs.join("\n");
     for (const step of [
@@ -92,14 +108,26 @@ test("searchBrowser uses browser debug and extracts rendered results", async () 
       "[DEBUG] waiting for rendered search results",
       "[DEBUG] extracting rendered results",
       "[DEBUG] extracted 2 results",
-      "[DEBUG] closing browser page",
-      "[DEBUG] browser page closed",
-      "[DEBUG] disconnecting browser",
-      "[DEBUG] browser disconnected",
     ]) {
       expect(output).toContain(step);
     }
+    expect(output).not.toContain("closing browser page");
+    expect(output).not.toContain("disconnecting browser");
+
+    await disconnectBrowser();
+    expect(close).toHaveBeenCalledTimes(1);
+
+    // A new process would create a new Playwright wrapper, but can reuse the
+    // DuckDuckGo tab left open by the previous invocation.
+    const thirdResults = await searchBrowser("third query", options);
+    expect(thirdResults).toEqual(expectedResults);
+    expect(connectOverCDP).toHaveBeenCalledTimes(2);
+    expect(newPageCalls).toBe(1);
+    expect(requestedUrls).toHaveLength(3);
+    expect(new URL(requestedUrls[2]!).searchParams.get("q")).toBe("third query");
+    expect(logs.join("\n")).toContain("[DEBUG] reusing browser page");
   } finally {
+    await disconnectBrowser().catch(() => {});
     mock.module("playwright", () => actualPlaywright);
     console.error = originalError;
     await browser.close();

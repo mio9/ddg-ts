@@ -64,22 +64,25 @@ const renderedResults = await searchBrowser("typescript", {
 ### Rendered browser page (experimental)
 
 - Connects to an existing Chromium browser through CDP at
-  `ws://localhost:9222/devtools/browser` by default and opens a new tab in its default context.
-  It navigates directly to `https://duckduckgo.com/?q=...&ia=web` instead of
-  fetching HTML and injecting it or using the HTML endpoint. The browser is not
-  launched or closed; set `browserDebugUrl` or `DDG_BROWSER_DEBUG_URL` for another
-  debug endpoint.
+  `ws://localhost:9222/devtools/browser` by default and reuses an existing
+  DuckDuckGo tab, or opens one in its default context. It navigates directly to
+  `https://duckduckgo.com/?q=...&ia=web` instead of fetching HTML and injecting it
+  or using the HTML endpoint. The browser is not launched or closed; set
+  `browserDebugUrl` or `DDG_BROWSER_DEBUG_URL` for another debug endpoint.
+- Caches CDP connections and reuses the tab across calls in the same process.
+  `disconnectBrowser()` disconnects without closing the browser or tab. The CLI
+  disconnects on exit but leaves the tab open for the next invocation.
 - Waits for rendered result cards, then extracts their title, destination URL,
   and snippet into the same `SearchResult` shape. Supports the current
   `data-result="snippet"` markup as well as legacy snippet selectors.
 - Reuses the HTML path's text cleanup and DuckDuckGo redirect unwrapping.
 - Forwards `region`, `duration`, and `safe: false` as `kl`, `df`, and `kp` URL
   parameters when supplied.
-- Logs loading Playwright, debug connection, page creation, navigation, final URL,
-  result waiting, extraction, and cleanup to stderr when `debug: true` or
+- Logs loading Playwright, debug connection, page creation/reuse, navigation,
+  final URL, result waiting, and extraction to stderr when `debug: true` or
   `DDG_TS_DEBUG=1` is enabled.
-- Closes only the tab it created and disconnects from the browser in `finally`,
-  including when navigation or extraction fails.
+- Leaves the DuckDuckGo tab open after searches so subsequent invocations can
+  reuse it instead of repeatedly creating tabs.
 - Reports HTTP 202 responses and DuckDuckGo `/static-pages/home-error/` redirects
   as errors rather than waiting for result cards indefinitely.
 
@@ -97,15 +100,24 @@ ddg-ts --unsafe typescript
 
 # Existing browser debug path with step logs (default port 9222):
 DDG_TS_DEBUG=1 bun run cli.ts --browser typescript
+
+# Long-running browser session: one query per stdin line, JSON Lines output:
+bun run cli.ts --browser --long-running
 ```
 
 It follows ddgr's option semantics for the implemented features: positional
 `KEYWORD`s, `-r/--reg`, `-t/--time` (`d`, `w`, `m`, `y`), `--unsafe`, `--json`
-(accepted for compatibility; JSON is the only output format), `--browser`, and
-`-h/--help`. Errors print to stderr and exit non-zero: usage errors show usage
-plus `ddg-ts: error: ...` (exit 2, argparse-style); runtime errors print
-`[ERROR] message` (ddgr's log format) with exit 1. Debug logs also go to stderr,
-so they do not corrupt JSON on stdout.
+(accepted for compatibility; JSON is the only output format), `--browser`,
+`-L/--long-running`, and `-h/--help`. Errors print to stderr and exit non-zero: usage
+errors show usage plus `ddg-ts: error: ...` (exit 2, argparse-style); runtime
+errors print `[ERROR] message` (ddgr's log format) with exit 1. Debug logs also go
+to stderr, so they do not corrupt JSON on stdout.
+
+`-L/--long-running` reads stdin one query per line until EOF, ignores blank lines,
+and prints one compact JSON result array per query. Search errors are reported to
+stderr without stopping later queries; any failed query makes the eventual exit
+status non-zero. Positional `KEYWORD`s are rejected in this mode. Use it with
+`--browser` to reuse the cached CDP connection between queries.
 
 ### Search options
 
@@ -125,9 +137,9 @@ already-running Chromium-based browser with remote debugging enabled.
 
 The following `ddgr` functionality is not part of this library slice:
 
-- The full `ddgr` CLI, argument parser, interactive omniprompt/REPL, stdin
-  keyword handling, colors, and terminal formatting. Only the minimal JSON
-  wrapper above is included.
+- The full `ddgr` CLI, argument parser, interactive omniprompt/REPL, colors, and
+  terminal formatting. Only the minimal JSON wrapper and line-oriented
+  `--long-running` mode above are included.
 - Opening result links in an external browser, bangs, `--ducky`, custom URL
   handlers, and browser log handling. Rendering DuckDuckGo's own result page in an
   existing browser through CDP is implemented; opening each result is not.
@@ -139,8 +151,8 @@ The following `ddgr` functionality is not part of this library slice:
   URL display modes. URLs are always returned in full.
 - Explicit site filters (`-w`/`--site`); callers can include DuckDuckGo
   `site:` syntax in the query string.
-- Proxy support, custom user-agent selection, query completion, and spawn/stdin
-  modes.
+- Proxy support, custom user-agent selection, query completion, spawn modes, and
+  ddgr's full stdin keyword handling.
 - Exact ddgr display formatting, including its special filetype-label
   presentation. Text whitespace is normalized.
 - Complete HTML5 named-entity decoding. Common named entities and numeric
@@ -163,4 +175,5 @@ bun test
 The tests use mocked DuckDuckGo HTML responses and a real Chromium page with an
 intercepted normal-page response, including current `data-result="snippet"` markup.
 The browser-mode test verifies the CDP connection and that browser mode does not
-launch a new browser. They do not depend on the live search service.
+launch a new browser. CLI tests cover newline-delimited stdin searches and error
+recovery. They do not depend on the live search service.

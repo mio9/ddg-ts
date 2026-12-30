@@ -138,6 +138,156 @@ export async function search(query: string, options: SearchOptions = {}): Promis
   return results;
 }
 
+interface BrowserSession {
+  browser: Browser;
+  page: Page;
+  queue: Promise<void>;
+}
+
+// Keep CDP connections alive between calls in a long-running process. The CLI
+// explicitly disconnects before exiting, while leaving the DuckDuckGo tab open.
+const browserSessions = new Map<string, Promise<BrowserSession>>();
+
+function isDuckDuckGoPage(url: string): boolean {
+  try {
+    const hostname = new URL(url).hostname;
+    return hostname === "duckduckgo.com" || hostname === "www.duckduckgo.com";
+  } catch {
+    return false;
+  }
+}
+
+async function createBrowserSession(
+  endpoint: string,
+  log: (message: string) => void,
+): Promise<BrowserSession> {
+  log("loading Playwright");
+  const { chromium } = await import("playwright");
+  log(`connecting to browser debug endpoint ${endpoint}`);
+  const browser = await chromium.connectOverCDP(endpoint);
+  try {
+    const context = browser.contexts()[0];
+    if (!context) {
+      throw new Error("No browser context found; connect to a running Chromium browser");
+    }
+    const existingPage = context.pages().find((page) => isDuckDuckGoPage(page.url()));
+    log(existingPage ? "reusing browser page" : "creating browser page");
+    const page = existingPage ?? await context.newPage();
+    return { browser, page, queue: Promise.resolve() };
+  } catch (error) {
+    await browser.close().catch(() => {});
+    throw error;
+  }
+}
+
+async function getBrowserSession(
+  endpoint: string,
+  log: (message: string) => void,
+): Promise<BrowserSession> {
+  const existingPromise = browserSessions.get(endpoint);
+  if (existingPromise) {
+    const existing = await existingPromise.catch(() => undefined);
+    if (existing) {
+      if (existing.browser.isConnected() && !existing.page.isClosed()) return existing;
+      if (existing.browser.isConnected()) await existing.browser.close().catch(() => {});
+    }
+    if (browserSessions.get(endpoint) === existingPromise) {
+      browserSessions.delete(endpoint);
+    }
+  }
+
+  const creation = createBrowserSession(endpoint, log);
+  browserSessions.set(endpoint, creation);
+  try {
+    return await creation;
+  } catch (error) {
+    if (browserSessions.get(endpoint) === creation) browserSessions.delete(endpoint);
+    throw error;
+  }
+}
+
+/** Disconnect cached CDP sessions without closing the browser or its tabs. */
+export async function disconnectBrowser(): Promise<void> {
+  const sessions = [...browserSessions.values()];
+  browserSessions.clear();
+  await Promise.all(sessions.map(async (sessionPromise) => {
+    try {
+      const session = await sessionPromise;
+      if (session.browser.isConnected()) await session.browser.close();
+    } catch {
+      // The connection may already have failed or disconnected.
+    }
+  }));
+}
+
+async function searchWithBrowserPage(
+  page: Page,
+  q: string,
+  options: BrowserSearchOptions,
+  log: (message: string) => void,
+): Promise<SearchResult[]> {
+  const url = new URL("https://duckduckgo.com/");
+  url.searchParams.set("q", q);
+  url.searchParams.set("ia", "web");
+  if (options.region) url.searchParams.set("kl", options.region);
+  if (options.duration) url.searchParams.set("df", options.duration);
+  if (options.safe === false) url.searchParams.set("kp", "-2");
+  log(`navigating to ${url.toString()}`);
+  const response = await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
+  const status = response?.status() ?? 0;
+  log(`navigation response: ${status || "none"}`);
+  const finalUrl = page.url();
+  log(`final page URL: ${finalUrl}`);
+  if (finalUrl.includes("/static-pages/home-error/")) {
+    throw new Error(
+      "DuckDuckGo returned an unexpected browser error page; try again later or use a proxy",
+    );
+  }
+
+  if (status === 202) {
+    throw new Error(
+      "DuckDuckGo returned an anomaly challenge (HTTP 202); try again later or use a proxy",
+    );
+  }
+  if (response && !response.ok()) {
+    throw new Error(`DuckDuckGo browser request failed: ${status} ${response.statusText()}`);
+  }
+
+  log("waiting for rendered search results");
+  await page.waitForSelector("article[data-testid='result'], .result", { timeout: 15000 });
+  log("extracting rendered results");
+  const rendered = await page.evaluate(() => {
+    const articles = Array.from(
+      document.querySelectorAll<HTMLElement>("article[data-testid='result']"),
+    );
+    const cards = articles.length > 0
+      ? articles
+      : Array.from(document.querySelectorAll<HTMLElement>(".result"));
+    return cards.flatMap((card) => {
+      const link = card.querySelector<HTMLAnchorElement>(
+        "a[data-testid='result-title-a'], h2 a, .result__title a",
+      );
+      const href = link?.getAttribute("href") ?? "";
+      if (!link || !href || href.startsWith("/search")) return [];
+      const snippet = card.querySelector<HTMLElement>(
+        "[data-testid='result-snippet'], [data-result='snippet'], .result__snippet",
+      );
+      return [{
+        title: link.textContent ?? "",
+        url: href,
+        abstract: snippet?.textContent ?? "",
+      }];
+    });
+  });
+  const results = rendered.map((result) => ({
+    title: cleanText(result.title),
+    url: resultUrl(result.url),
+    abstract: cleanText(result.abstract),
+  }));
+  log(`extracted ${results.length} results`);
+  return results;
+}
+
 /** Render DuckDuckGo's normal web page and return its search results. */
 export async function searchBrowser(
   query: string,
@@ -150,96 +300,17 @@ export async function searchBrowser(
   const log = (message: string) => {
     if (debug) console.error(`[DEBUG] ${message}`);
   };
-  let browser: Browser | undefined;
-  let page: Page | undefined;
   const browserDebugUrl = options.browserDebugUrl ??
     process.env.DDG_BROWSER_DEBUG_URL ?? "ws://localhost:9222/devtools/browser";
 
   try {
-    log("loading Playwright");
-    const { chromium } = await import("playwright");
-    log(`connecting to browser debug endpoint ${browserDebugUrl}`);
-    browser = await chromium.connectOverCDP(browserDebugUrl);
-
-    log("creating browser page");
-    const context = browser.contexts()[0];
-    if (!context) {
-      throw new Error("No browser context found; connect to a running Chromium browser");
-    }
-    page = await context.newPage();
-    const url = new URL("https://duckduckgo.com/");
-    url.searchParams.set("q", q);
-    url.searchParams.set("ia", "web");
-    if (options.region) url.searchParams.set("kl", options.region);
-    if (options.duration) url.searchParams.set("df", options.duration);
-    if (options.safe === false) url.searchParams.set("kp", "-2");
-    log(`navigating to ${url.toString()}`);
-    const response = await page.goto(url.toString(), { waitUntil: "domcontentloaded" });
-    const status = response?.status() ?? 0;
-    log(`navigation response: ${status || "none"}`);
-    const finalUrl = page.url();
-    log(`final page URL: ${finalUrl}`);
-    if (finalUrl.includes("/static-pages/home-error/")) {
-      throw new Error(
-        "DuckDuckGo returned an unexpected browser error page; try again later or use a proxy",
-      );
-    }
-
-    if (status === 202) {
-      throw new Error(
-        "DuckDuckGo returned an anomaly challenge (HTTP 202); try again later or use a proxy",
-      );
-    }
-    if (response && !response.ok()) {
-      throw new Error(`DuckDuckGo browser request failed: ${status} ${response.statusText()}`);
-    }
-
-    log("waiting for rendered search results");
-    await page.waitForSelector("article[data-testid='result'], .result", { timeout: 15000 });
-    log("extracting rendered results");
-    const rendered = await page.evaluate(() => {
-      const articles = Array.from(
-        document.querySelectorAll<HTMLElement>("article[data-testid='result']"),
-      );
-      const cards = articles.length > 0
-        ? articles
-        : Array.from(document.querySelectorAll<HTMLElement>(".result"));
-      return cards.flatMap((card) => {
-        const link = card.querySelector<HTMLAnchorElement>(
-          "a[data-testid='result-title-a'], h2 a, .result__title a",
-        );
-        const href = link?.getAttribute("href") ?? "";
-        if (!link || !href || href.startsWith("/search")) return [];
-        const snippet = card.querySelector<HTMLElement>(
-          "[data-testid='result-snippet'], [data-result='snippet'], .result__snippet",
-        );
-        return [{
-          title: link.textContent ?? "",
-          url: href,
-          abstract: snippet?.textContent ?? "",
-        }];
-      });
-    });
-    const results = rendered.map((result) => ({
-      title: cleanText(result.title),
-      url: resultUrl(result.url),
-      abstract: cleanText(result.abstract),
-    }));
-    log(`extracted ${results.length} results`);
-    return results;
+    const session = await getBrowserSession(browserDebugUrl, log);
+    // A page cannot be navigated concurrently; serialize searches on this session.
+    const result = session.queue.then(() => searchWithBrowserPage(session.page, q, options, log));
+    session.queue = result.then(() => undefined, () => undefined);
+    return await result;
   } catch (error) {
     log(`browser search failed: ${error instanceof Error ? error.message : String(error)}`);
     throw error;
-  } finally {
-    if (page) {
-      log("closing browser page");
-      await page.close();
-      log("browser page closed");
-    }
-    if (browser) {
-      log("disconnecting browser");
-      await browser.close();
-      log("browser disconnected");
-    }
   }
 }

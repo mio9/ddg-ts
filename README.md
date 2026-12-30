@@ -42,11 +42,14 @@ const results = await searchBrowser("typescript", {
 ```
 
 `searchBrowser` connects to an existing Chromium browser through its CDP debug
-endpoint (default `ws://localhost:9222/devtools/browser`) and opens a new tab in the browser's
-default context. It navigates directly to DuckDuckGo's search URL
-(`https://duckduckgo.com/?q=...&ia=web`) and extracts titles, URLs, and snippets,
-including the current `data-result="snippet"` markup, into `title`, `url`, and
-`abstract` fields. It does not launch or close the browser.
+endpoint (default `ws://localhost:9222/devtools/browser`) and reuses an existing
+DuckDuckGo tab, or opens one in the browser's default context. It navigates
+directly to DuckDuckGo's search URL (`https://duckduckgo.com/?q=...&ia=web`) and
+extracts titles, URLs, and snippets, including the current `data-result="snippet"`
+markup, into `title`, `url`, and `abstract` fields. It does not launch or close
+the browser. Connections and the tab are reused across calls in the same process;
+call `disconnectBrowser()` to disconnect without closing the browser or tab. The
+CLI disconnects on exit but leaves the tab open for the next invocation.
 
 Start Chrome, Edge, or Brave with remote debugging enabled, for example with
 `--remote-debugging-port=9222`. Set `browserDebugUrl` or
@@ -67,12 +70,21 @@ ddg-ts --unsafe typescript
 # Existing browser debug path (default endpoint: ws://localhost:9222/devtools/browser):
 bun run cli.ts --browser typescript
 DDG_TS_DEBUG=1 bun run cli.ts --browser typescript
+
+# Long-running browser session: one query per stdin line, JSON Lines output:
+bun run cli.ts --browser --long-running
 ```
 
 The CLI follows ddgr's option semantics for the implemented features:
 positional `KEYWORD`s, `-r/--reg`, `-t/--time` (`d`, `w`, `m`, `y`), `--unsafe`,
-`--json` (JSON is the only output format), `--browser`, and `-h/--help`. It prints
-the same JSON array as `JSON.stringify(results, null, 2)`.
+`--json` (JSON is the only output format), `--browser`, `-L/--long-running`, and
+`-h/--help`. Normal mode prints the same JSON array as
+`JSON.stringify(results, null, 2)`. In `-L/--long-running` mode, stdin is read one
+query per line, blank lines are ignored, and each result array is printed as one
+compact JSON line. The process stays alive until EOF (Ctrl-D); search errors go
+to stderr and later queries still run. Positional `KEYWORD`s are not accepted in
+this mode. Combine `--long-running` with `--browser` to keep the CDP session
+alive between queries.
 
 ## Development
 
@@ -86,4 +98,5 @@ bun test
 
 The tests use mocked HTML and an intercepted browser response with current
 `data-result="snippet"` markup, so they do not depend on the live search service.
-The browser-mode test verifies the CDP connection and that no new browser is launched.
+The browser-mode test verifies connection/tab reuse and that no new browser is launched.
+CLI tests cover newline-delimited stdin searches and error recovery.

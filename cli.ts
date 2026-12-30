@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
-import { search, searchBrowser, type SearchOptions } from "./index.js";
+import { disconnectBrowser, search, searchBrowser, type SearchOptions } from "./index.js";
 
-const USAGE = `usage: ddg-ts [-h] [-r REG] [-t {d,w,m,y}] [--unsafe] [--browser] [--json] KEYWORD ...
+const USAGE = `usage: ddg-ts [-h] [-r REG] [-t {d,w,m,y}] [--unsafe] [--browser] [-L|--long-running] [--json] KEYWORD ...
 
 Search DuckDuckGo from the terminal (JSON output only).
 
@@ -18,6 +19,7 @@ options:
   --unsafe            disable safe search
   --json              output in JSON format (JSON is the only supported format)
   --browser           use an existing browser through its WebSocket debug endpoint (port 9222)
+  -L, --long-running  read one search term per stdin line; output JSON Lines
 
 `;
 
@@ -34,12 +36,14 @@ export function parseCliArgs(args: string[]): {
   options: SearchOptions;
   help: boolean;
   browser?: boolean;
+  longRunning?: boolean;
 } {
   const options: SearchOptions = {};
   const keywords: string[] = [];
   let help = false;
   let positional = false;
   let browser = false;
+  let longRunning = false;
 
 
   for (let index = 0; index < args.length; index++) {
@@ -62,6 +66,10 @@ export function parseCliArgs(args: string[]): {
     }
     if (arg === "--browser") {
       browser = true;
+      continue;
+    }
+    if (arg === "-L" || arg === "--long-running") {
+      longRunning = true;
       continue;
     }
     if (arg === "--unsafe") {
@@ -89,13 +97,52 @@ export function parseCliArgs(args: string[]): {
     throw new Error(`unrecognized arguments: ${arg}`);
   }
 
-  return { query: keywords.join(" "), options, help, ...(browser ? { browser: true } : {}) };
+  if (longRunning && keywords.length > 0) {
+    throw new Error(
+      "-L/--long-running reads search terms from stdin; positional KEYWORDs are not allowed",
+    );
+  }
+
+  return {
+    query: keywords.join(" "),
+    options,
+    help,
+    ...(browser ? { browser: true } : {}),
+    ...(longRunning ? { longRunning: true } : {}),
+  };
 }
 
 
 // ddgr reports errors via logging with format '[%(levelname)s] %(message)s'.
 function logError(message: string): void {
   console.error(`[ERROR] ${message}`);
+}
+
+/** Read newline-delimited queries until EOF, returning whether any search failed. */
+export async function runLongRunning(
+  input: NodeJS.ReadableStream,
+  searchQuery: (query: string) => Promise<unknown>,
+  writeOutput: (line: string) => void = (line) => console.log(line),
+  reportError: (message: string) => void = logError,
+): Promise<boolean> {
+  const lines = createInterface({ input, crlfDelay: Infinity });
+  let failed = false;
+  try {
+    for await (const line of lines) {
+      const query = line.trim();
+      if (!query) continue;
+      try {
+        const results = await searchQuery(query);
+        writeOutput(JSON.stringify(results) ?? "null");
+      } catch (error) {
+        failed = true;
+        reportError(error instanceof Error ? error.message : String(error));
+      }
+    }
+  } finally {
+    lines.close();
+  }
+  return failed;
 }
 
 
@@ -116,14 +163,24 @@ async function main(args: string[]): Promise<void> {
   }
 
   try {
-    if (!parsed.query.trim()) throw new Error("No keywords.");
-    const results = parsed.browser
-      ? await searchBrowser(parsed.query, parsed.options)
-      : await search(parsed.query, parsed.options);
-    console.log(JSON.stringify(results, null, 2));
+    const searchQuery = (query: string) =>
+      parsed.browser
+        ? searchBrowser(query, parsed.options)
+        : search(query, parsed.options);
+
+    if (parsed.longRunning) {
+      const failed = await runLongRunning(process.stdin, searchQuery);
+      if (failed) process.exitCode = 1;
+    } else {
+      if (!parsed.query.trim()) throw new Error("No keywords.");
+      const results = await searchQuery(parsed.query);
+      console.log(JSON.stringify(results, null, 2));
+    }
   } catch (error) {
     logError(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
+  } finally {
+    await disconnectBrowser();
   }
 }
 
